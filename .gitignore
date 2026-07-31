@@ -1,0 +1,8 @@
+target/
+logs/
+.gateway.pid
+.env
+.DS_Store
+.idea/
+*.iml
+.vscode/

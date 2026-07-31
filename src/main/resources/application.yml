@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: llm-gateway
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: non_null
+
+server:
+  port: 8090
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+gateway:
+  circuit-breaker:
+    sliding-window-size: 8
+    minimum-number-of-calls: 4
+    failure-rate-threshold: 50
+    wait-duration-in-open-state: 5s
+    permitted-number-of-calls-in-half-open-state: 2
+  providers:
+    - name: mock-primary
+      type: mock
+      models: [gw-auto, mock-gpt]
+      cost-weight: 0.2
+      base-latency-ms: 30
+    - name: mock-fallback
+      type: mock
+      models: [gw-auto, mock-gpt]
+      cost-weight: 0.5
+      base-latency-ms: 60
+    - name: upstream
+      type: openai-compat
+      base-url: ${GW_UPSTREAM_BASE_URL:}
+      api-key: ${GW_UPSTREAM_API_KEY:}
+      default-model: ${GW_UPSTREAM_MODEL:gpt-4o-mini}
+      models: [gw-auto]
+      cost-weight: 0.8
+      base-latency-ms: 500
