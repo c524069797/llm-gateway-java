@@ -8,6 +8,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
 import java.net.URI;
@@ -20,6 +24,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -33,18 +38,28 @@ class ChatApiContractTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
 
+    private HttpHeaders jsonAuth() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.setBearerAuth("sk-demo-full");
+        return headers;
+    }
+
     @Test
-    @DisplayName("非流式契约：OpenAI 响应结构 + 实际供应商响应头")
+    @DisplayName("非流式契约：OpenAI 响应结构 + 供应商/缓存/请求 ID 头")
     void nonStreamContract() throws Exception {
         Map<String, Object> body = Map.of(
                 "model", "gw-auto",
                 "messages", List.of(Map.of("role", "user", "content", "你好")));
 
-        ResponseEntity<String> response = rest.postForEntity("/v1/chat/completions", body, String.class);
+        ResponseEntity<String> response = rest.exchange("/v1/chat/completions",
+                HttpMethod.POST, new HttpEntity<>(body, jsonAuth()), String.class);
 
         assertEquals(200, response.getStatusCode().value());
         assertEquals("mock-primary", response.getHeaders().getFirst("X-Gateway-Provider"));
         assertEquals("false", response.getHeaders().getFirst("X-Gateway-Degraded"));
+        assertEquals("miss", response.getHeaders().getFirst("X-Gateway-Cache"));
+        assertNotNull(response.getHeaders().getFirst("X-Gateway-Request-Id"));
         JsonNode json = mapper.readTree(response.getBody());
         assertEquals("chat.completion", json.path("object").asText());
         assertEquals("assistant", json.path("choices").get(0).path("message").path("role").asText());
@@ -56,12 +71,13 @@ class ChatApiContractTest {
     @DisplayName("流式契约：SSE 多 chunk 且以 [DONE] 结束")
     void streamContract() throws Exception {
         String body = """
-                {"model":"gw-auto","stream":true,"messages":[{"role":"user","content":"流式测试"}]}
+                {"model":"gw-auto","stream":true,"messages":[{"role":"user","content":"完全不同主题的流式传输协议测试"}]}
                 """;
         HttpClient client = HttpClient.newHttpClient();
         HttpRequest request = HttpRequest.newBuilder(
                         URI.create("http://localhost:" + port + "/v1/chat/completions"))
                 .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer sk-demo-full")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
 
@@ -81,7 +97,8 @@ class ChatApiContractTest {
     @Test
     @DisplayName("models 接口聚合各供应商模型")
     void modelsContract() throws Exception {
-        ResponseEntity<String> response = rest.getForEntity("/v1/models", String.class);
+        ResponseEntity<String> response = rest.exchange("/v1/models",
+                HttpMethod.GET, new HttpEntity<>(jsonAuth()), String.class);
 
         assertEquals(200, response.getStatusCode().value());
         JsonNode json = mapper.readTree(response.getBody());

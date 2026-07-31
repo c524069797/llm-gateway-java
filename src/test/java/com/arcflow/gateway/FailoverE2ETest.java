@@ -63,6 +63,11 @@ class FailoverE2ETest {
         Map<String, Object> body = Map.of(
                 "model", "gw-auto",
                 "messages", List.of(Map.of("role", "user", "content", content)));
-        return rest.postForEntity("/v1/chat/completions", body, String.class);
+        org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+        headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        headers.setBearerAuth("sk-demo-full");
+        headers.set("X-Gateway-Cache-Bypass", "true");
+        return rest.exchange("/v1/chat/completions", org.springframework.http.HttpMethod.POST,
+                new org.springframework.http.HttpEntity<>(body, headers), String.class);
     }
 }

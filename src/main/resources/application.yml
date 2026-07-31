@@ -16,8 +16,33 @@ management:
     web:
       exposure:
         include: health
+  health:
+    redis:
+      enabled: false
 
 gateway:
+  auth:
+    enabled: true
+    api-keys:
+      # 演示 key（非真实密钥）：真实部署改为外部注入
+      - key: sk-demo-full
+        name: demo-app
+        rpm: 120
+        tpm: 200000
+      # 低额度演示 key：连发即可触发 429，用于限流演示
+      - key: sk-demo-limited
+        name: limited-app
+        rpm: 3
+        tpm: 300
+  cache:
+    enabled: true
+    ttl: 5m
+    max-entries: 500
+    similarity-threshold: 0.92
+  billing:
+    transport: inmemory   # inmemory | redis-stream（Redis 可达时的分布式通道）
+  redis:
+    mode: auto            # auto=探测可达自动选择 | on=强依赖 | off=强制内存实现
   circuit-breaker:
     sliding-window-size: 8
     minimum-number-of-calls: 4

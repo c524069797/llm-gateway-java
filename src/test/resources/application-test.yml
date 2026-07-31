@@ -1,4 +1,6 @@
 gateway:
+  cache:
+    enabled: false   # E2E 聚焦降级链路，缓存单独测
   circuit-breaker:
     sliding-window-size: 8
     minimum-number-of-calls: 4
